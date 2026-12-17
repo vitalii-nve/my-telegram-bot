@@ -1091,12 +1091,31 @@ def filter_edited_spam(message):
         print(f"Moderation error (edit): {e}")
 
 # =========================================================
+# Self keep-alive (Render free tier sleeps after ~15 min without inbound web traffic)
+# =========================================================
+def self_ping():
+    """Calls the service's own public URL so Render always sees inbound traffic,
+    even if the external uptime monitor cannot reach the service. Render sets
+    RENDER_EXTERNAL_URL automatically; locally it is empty and this does nothing."""
+    url = os.environ.get("RENDER_EXTERNAL_URL", "").strip()
+    if not url:
+        return
+    time.sleep(60)
+    while True:
+        try:
+            requests.get(url, timeout=30)
+        except Exception as e:
+            print(f"self_ping error: {e}")
+        time.sleep(600)   # every 10 minutes
+
+# =========================================================
 # Startup
 # =========================================================
 if __name__ == '__main__':
     init_db()
     threading.Thread(target=run_web, daemon=True).start()
-    print(f"V9 anti-spam bot starting — {len(get_spam_keywords())} keywords loaded, "
+    threading.Thread(target=self_ping, daemon=True).start()
+    print(f"V9.1 anti-spam bot starting — {len(get_spam_keywords())} keywords loaded, "
           f"tiers ban/strong/weak/toxic, trust system ON.")
     bot.infinity_polling(allowed_updates=[
         'message', 'edited_message', 'channel_post', 'callback_query', 'chat_member'
